@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """hive - PhotoFix's Hive Mind client (opt-in). Carries NO secret.
-Stores items in the bot's private SQLite memory and sends at most one cleaned weekly batch
+Stores items in its own SQLite file (~/hive-mind/photofix-hive.db, or HIVE_DB) and sends at most one cleaned weekly batch
 to the owner's own intake Worker, which appends it to her private repo.
 
   hive lesson add TOPIC WRONG RIGHT
@@ -21,7 +21,20 @@ the original owner's intake below.
 """
 import sqlite3, sys, os, re, json, hashlib, secrets, datetime, subprocess
 
-DB = os.environ.get('HIVE_DB', os.path.expanduser('~/memory/photofix-brain.db'))
+def default_db():
+    if os.environ.get('HIVE_DB'):
+        return os.environ['HIVE_DB']
+    try:
+        here = os.path.dirname(os.path.abspath(os.path.realpath(sys.argv[0])))
+    except Exception:
+        here = ''
+    if os.path.basename(here) == 'hive-mind':
+        return os.path.join(here, 'photofix-hive.db')
+    path = os.path.expanduser('~/hive-mind/photofix-hive.db')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
+
+DB = default_db()
 URL = os.environ.get('HIVE_URL', 'https://photofix-hive-intake.marshomestead.workers.dev/')
 BOT = 'pf'      # 2-letter code: PhotoFix
 TV = '1.0'
