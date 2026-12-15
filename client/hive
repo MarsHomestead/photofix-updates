@@ -105,7 +105,7 @@ def h12(k, t, w, r): return hashlib.sha256(('%s|%s|%s|%s|%s' % (BOT, k, t.lower(
 
 def build(c):
     rows = c.execute("SELECT id,kind,topic,wrong,right FROM hive_item WHERE shared=0 AND status='pending' ORDER BY id").fetchall()
-    lines, ids, seen, dropped = [], [], {}, []
+    lines, groups, seen, dropped = [], [], {}, []   # groups[i] = db ids behind lines[i]
     wk, r_ = iso_wk(), rid(c)
     for i, k, t, w, r in rows:
         t2, w2, r2 = clean(t), clean(w), clean(r)
@@ -113,15 +113,16 @@ def build(c):
             dropped.append(i); continue
         h = h12(k, t2, w2, r2)
         if h in seen:                       # repeat of an item already in this batch: bump n (max 3)
-            ln = lines[seen[h]]; ln['n'] = min(3, ln['n'] + 1); ids.append(i); continue
+            ln = lines[seen[h]]; ln['n'] = min(3, ln['n'] + 1); groups[seen[h]].append(i); continue
         if len(lines) >= MAXLINES: break
         seen[h] = len(lines)
         lines.append({'v': 2, 'b': BOT, 'k': k, 't': t2, 'w': w2, 'r': r2, 'n': 1, 'tv': TV, 'rid': r_, 'h': h, 'wk': wk})
-        ids.append(i)
+        groups.append([i])
     body = json.dumps({'batch': lines}, separators=(',', ':'), ensure_ascii=False)
     while len(body.encode()) > MAXBODY and lines:
-        lines.pop(); ids = ids[:len(lines)]
+        lines.pop(); groups.pop()
         body = json.dumps({'batch': lines}, separators=(',', ':'), ensure_ascii=False)
+    ids = [i for g in groups for i in g]
     return lines, ids, dropped, body
 
 def post(body):
