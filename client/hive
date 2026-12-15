@@ -8,8 +8,8 @@ to the owner's own intake Worker, which appends it to her private repo.
   hive preview      exact batch that would be sent
   hive shared       every past send and its result
   hive on | hive off | hive status
-  hive auto         send at most one batch per ISO week, only while on
-  hive send         same as auto; copies run it only after the owner says yes to this week's preview
+  hive send         send at most one batch per ISO week, only while on; run it only after the owner
+                    says yes to this week's preview
   hive feedback send KIND TEXT [--yes]   one end-user item (bug|request|praise|other) to /feedback.
                     Without --yes it only shows the exact cleaned text; send with --yes ONLY after
                     the person who wrote it says yes to that text.
@@ -119,7 +119,7 @@ def post(body):
     code = int(out[1]) if len(out) == 2 and out[1].isdigit() else 0
     return code, (out[0] if out else '')[:300]
 
-def auto(c):
+def send_weekly(c):
     if kv(c, 'sharing') != 'on':
         print('Hive Mind sharing is off; nothing sent.'); return 0
     wk = iso_wk()
@@ -211,8 +211,8 @@ def main(a):
         last = c.execute('SELECT ts,http FROM hive_send_log ORDER BY id DESC LIMIT 1').fetchone()
         print('sharing: %s | pending items: %d | last send: %s | intake: %s' % (kv(c, 'sharing'), p, last or 'never', URL))
         return 0
-    if a in (['auto'], ['send']):
-        return auto(c)
+    if a == ['send']:
+        return send_weekly(c)
     if a == ['updates']:
         return updates_list(c)
     if a[:2] == ['updates', 'applied'] and len(a) == 3:
