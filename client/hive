@@ -94,12 +94,11 @@ STILL_PRIVATE = re.compile(
     r'|\b(token|secret|api[_ -]?key|bearer)\s*[:=]|\b[A-Fa-f0-9]{32,}\b|\b(?=[A-Za-z0-9]{32,}\b)(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{32,}'
     r'|(^|[^A-Za-z0-9_])@[A-Za-z0-9_]', re.I)
 
-def clean(s):
+def clean(s, limit=FLEN):
     s = ' '.join(str(s).split())
     for rx, rep in SUBS:
         s = re.sub(rx, rep, s, flags=re.I if rep != '<address>' else 0)
-    s = ' '.join(s.split())[:FLEN].strip()
-    return s
+    return ' '.join(s.split())[:limit].strip()
 
 def h12(k, t, w, r): return hashlib.sha256(('%s|%s|%s|%s|%s' % (BOT, k, t.lower(), w.lower(), r.lower())).encode()).hexdigest()[:12]
 
@@ -125,9 +124,9 @@ def build(c):
     ids = [i for g in groups for i in g]
     return lines, ids, dropped, body
 
-def post(body):
+def post(body, url=URL):
     p = subprocess.run(['curl', '-s', '-m', '30', '-o', '-', '-w', '\n%{http_code}', '-X', 'POST',
-                        '-H', 'content-type: application/json', '--data-binary', '@-', URL],
+                        '-H', 'content-type: application/json', '--data-binary', '@-', url],
                        input=body, capture_output=True, text=True)
     out = p.stdout.rsplit('\n', 1)
     code = int(out[1]) if len(out) == 2 and out[1].isdigit() else 0
@@ -153,11 +152,7 @@ def send_weekly(c):
 FB_KINDS = ('bug', 'request', 'praise', 'other')
 FB_URL = URL.rstrip('/') + '/feedback'
 
-def clean_fb(s):
-    s = ' '.join(str(s).split())
-    for rx, rep in SUBS:
-        s = re.sub(rx, rep, s, flags=re.I if rep != '<address>' else 0)
-    return ' '.join(s.split())[:500].strip()
+def clean_fb(s): return clean(s, 500)
 
 def feedback_send(c, kind, text, yes):
     if kind not in FB_KINDS:
@@ -170,12 +165,7 @@ def feedback_send(c, kind, text, yes):
     print('Exact text that would be sent (%s): %s' % (kind, t))
     if not yes:
         print('Not sent. Ask the person who wrote it; if they say yes, rerun with --yes.'); return 0
-    p = subprocess.run(['curl', '-s', '-m', '30', '-o', '-', '-w', '\n%{http_code}', '-X', 'POST',
-                        '-H', 'content-type: application/json', '--data-binary', '@-', FB_URL],
-                       input=body, capture_output=True, text=True)
-    out = p.stdout.rsplit('\n', 1)
-    code = int(out[1]) if len(out) == 2 and out[1].isdigit() else 0
-    res = (out[0] if out else '')[:300]
+    code, res = post(body, FB_URL)
     c.execute('INSERT INTO hive_send_log(ts,wk,lines,http,result,body) VALUES(?,?,?,?,?,?)',
               (now(), 'feedback ' + iso_wk(), 1, code, res, body))
     print(('Sent: %s' if code == 200 else 'Send failed (HTTP %s): ' % code + '%s') % res)
